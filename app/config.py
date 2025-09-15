@@ -7,10 +7,24 @@ BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 
 class Config:
     SECRET_KEY = os.environ.get('SECRET_KEY') or 'supersecretpassword'
-    
-    # Database
-    SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or \
-        'sqlite:///' + os.path.join(BASE_DIR, 'instance', 'log_metadata.db')
+
+    # Ambil konfigurasi database dari environment variables
+    DB_TYPE = os.environ.get('DB_TYPE')
+    DB_USER = os.environ.get('DB_USER')
+    DB_PASSWORD = os.environ.get('DB_PASSWORD')
+    DB_HOST = os.environ.get('DB_HOST')
+    DB_PORT = os.environ.get('DB_PORT')
+    DB_NAME = os.environ.get('DB_NAME')
+
+    # Bangun URI database secara dinamis
+    if DB_TYPE == 'mysql':
+        SQLALCHEMY_DATABASE_URI = f"mysql+mysqlconnector://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+    elif DB_TYPE == 'postgres':
+        SQLALCHEMY_DATABASE_URI = f"postgresql://{DB_USER}:{DB_PASSWORD}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
+    else: # Fallback ke DATABASE_URL atau SQLite jika DB_TYPE tidak diset
+        SQLALCHEMY_DATABASE_URI = os.environ.get('DATABASE_URL') or \
+            'sqlite:///' + os.path.join(BASE_DIR, 'instance', 'log_metadata.db')
+
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     
     # Uploads
@@ -22,7 +36,7 @@ class Config:
     EXPECTED_API_KEY = os.environ.get("LOG_API_KEY") or "ganti-dengan-api-key-rahasia-anda"
     
     # Flask-Limiter
-    RATELIMIT_STORAGE_URL = os.environ.get("RATELIMIT_STORAGE_URL", "memory://") # Gunakan "redis://localhost:6379/0" untuk produksi
+    RATELIMIT_STORAGE_URL = os.environ.get("RATELIMIT_STORAGE_URL", "memory://")
     RATELIMIT_STRATEGY = "fixed-window" # atau "moving-window"
     RATELIMIT_HEADERS_ENABLED = True
     RATELIMIT_DEFAULT = "200 per day;50 per hour;10 per minute" # Default limit untuk semua route
@@ -30,6 +44,10 @@ class Config:
 
     # Logging
     LOG_LEVEL = os.environ.get("LOG_LEVEL", "INFO").upper()
+
+    # Celery
+    CELERY_BROKER_URL = os.environ.get('CELERY_BROKER_URL', 'redis://localhost:6379/0')
+    CELERY_RESULT_BACKEND = os.environ.get('CELERY_RESULT_BACKEND', 'redis://localhost:6379/0')
 
     @staticmethod
     def init_app(app):

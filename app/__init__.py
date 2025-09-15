@@ -4,8 +4,25 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from apscheduler.schedulers.background import BackgroundScheduler
+from celery import Celery
 
 from .config import config # Impor dictionary konfigurasi
+
+def make_celery(app):
+    celery = Celery(
+        app.import_name,
+        backend=app.config['CELERY_RESULT_BACKEND'],
+        broker=app.config['CELERY_BROKER_URL']
+    )
+    celery.conf.update(app.config)
+
+    class ContextTask(celery.Task):
+        def __call__(self, *args, **kwargs):
+            with app.app_context():
+                return self.run(*args, **kwargs)
+
+    celery.Task = ContextTask
+    return celery
 
 # Inisialisasi ekstensi di luar factory agar bisa diimpor di modul lain
 db = SQLAlchemy()
@@ -14,6 +31,7 @@ limiter = Limiter(
     # default_limits akan diambil dari app.config nanti
 )
 scheduler = BackgroundScheduler(daemon=True)
+celery = Celery(__name__)
 
 def create_app(config_name=None):
     if config_name is None:
@@ -55,6 +73,9 @@ def create_app(config_name=None):
                     app.logger.warning(f"APScheduler already running or failed to start: {e}")
         else:
             app.logger.info("APScheduler not started in Flask debug reloader process (or not main process).")
+
+    global celery
+    celery = make_celery(app)
             
     app.logger.info(f"Application '{app.name}' created with config '{config_name}'.") 
     return app

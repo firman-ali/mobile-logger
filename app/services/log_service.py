@@ -164,33 +164,25 @@ def get_all_logs_metadata():
     return results, 200
 
 def get_log_file_content(package_id, device_id):
-    """Mengambil konten file log tertentu."""
+    """Mengambil konten file log tertentu. Mengembalikan (data, status_code)."""
     if not package_id:
         return {"error": "Package ID is required"}, 400
     if not device_id:
         return {"error": "Device ID is required"}, 400
 
-    # Cari metadata untuk mendapatkan nama file yang benar
     log_meta = DeviceLogFile.query.filter_by(package_id=package_id, device_id=device_id).first()
     if not log_meta:
         current_app.logger.warning(f"Log metadata not found for package {package_id}, device {device_id}")
         return {"error": "Log file metadata not found for this package and device ID"}, 404
 
-    server_filename_base = log_meta.server_filename # Ini adalah device_id.log
-    package_upload_folder_name = secure_filename(package_id) # Nama folder package
+    server_filename_base = log_meta.server_filename
+    package_upload_folder_name = secure_filename(package_id)
     
-    # Path ke file log di server
-    # filepath = os.path.join(current_app.config['UPLOAD_FOLDER'], package_upload_folder_name, server_filename_base)
-    # current_app.logger.info(f"Attempting to view log file for package {package_id}, device {device_id} at path: {filepath}")
-
-    # send_from_directory memerlukan path relatif dari UPLOAD_FOLDER jika UPLOAD_FOLDER adalah root
-    # Atau, kita bisa berikan path absolut ke direktori package.
-    # Mari gunakan path absolut ke direktori package untuk send_from_directory
-
     package_specific_upload_dir = os.path.join(current_app.config['UPLOAD_FOLDER'], package_upload_folder_name)
 
     if os.path.exists(os.path.join(package_specific_upload_dir, server_filename_base)):
-        return package_specific_upload_dir, server_filename_base # Kembalikan dir dan nama file untuk send_from_directory
+        # Kasus sukses: kembalikan tuple (directory, filename) sebagai data dan status 200
+        return (package_specific_upload_dir, server_filename_base), 200
     else:
         current_app.logger.warning(f"Log file not found on disk: {os.path.join(package_specific_upload_dir, server_filename_base)}")
         return {"error": "Log file not found on disk for this package and device ID"}, 404

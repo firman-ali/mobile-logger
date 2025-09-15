@@ -16,7 +16,10 @@ def upload_log():
         return jsonify({"error": "No log_file part in the request"}), 400
     client_log_file = request.files['log_file']
     
+    # Panggil service layer yang sekarang menangani file dan menjadwalkan tugas
     response_data, status_code = log_service.process_log_upload(package_id, device_id, client_log_file)
+    
+    # Service akan mengembalikan status 202 jika berhasil dijadwalkan
     return jsonify(response_data), status_code
 
 @log_bp.route('/metadata', methods=['GET'])
@@ -36,9 +39,11 @@ def get_metadata_by_package(package_id):
 @log_bp.route('/view/<string:package_id>/<string:device_id>', methods=['GET'])
 @require_api_key
 def view_specific_log(package_id, device_id):
-    result = log_service.get_log_file_content(package_id, device_id)
-    if isinstance(result, tuple) and len(result) == 2: # Sukses, dapat path dan filename
-        directory, filename = result
+    data, status_code = log_service.get_log_file_content(package_id, device_id)
+    
+    # Cek apakah data adalah tuple (kasus sukses)
+    if status_code == 200 and isinstance(data, tuple):
+        directory, filename = data
         try:
             return send_from_directory(
                 directory,
@@ -49,5 +54,6 @@ def view_specific_log(package_id, device_id):
         except Exception as e:
             current_app.logger.error(f"Error sending file {filename} from {directory}: {e}", exc_info=True)
             return jsonify({"error": f"Could not send file: {str(e)}"}), 500
-    else: # Error, result adalah dict
-        return jsonify(result), result.get("status_code", 404) # Asumsi error dict punya status_code
+    else:
+        # Kasus error, data adalah dict
+        return jsonify(data), status_code

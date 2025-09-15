@@ -1,7 +1,7 @@
 services:
-  log_api_app:
+  api:
     build: .
-    container_name: mobile_log_api_app_c
+    container_name: mobile_log_api
     ports:
       - "5001:5000"
     env_file:
@@ -9,28 +9,63 @@ services:
     volumes:
       - ./uploads:/app/uploads
       - ./instance:/app/instance
-    depends_on:
-      - db
-      - redis
+    # depends_on harus menargetkan service db yang aktif
+    # Ini perlu disesuaikan tergantung db mana yang di jalankan
+    # depends_on:
+    #   - db_postgres # atau db_mysql
+    #   - redis
     restart: unless-stopped
+    entrypoint: ["entrypoint.sh"]
 
-  db:
-    image: postgres:13-alpine
-    container_name: mobile_log_postgres_db_c
+  worker:
+    build: .
+    container_name: mobile_log_worker
     env_file:
       - ./conf/.env
     volumes:
-      - postgres_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
+      - ./uploads:/app/uploads
+      - ./instance:/app/instance
+    # depends_on:
+    #   - db_postgres # atau db_mysql
+    #   - redis
     restart: unless-stopped
+    entrypoint: ["entrypoint.sh", "worker"]
 
-  redis:
-    image: redis:6-alpine
-    container_name: mobile_log_redis_c
-    ports:
-      - "6380:6379"
-    restart: unless-stopped
+  # --- DATABASE SERVICES (Pilih salah satu dengan meng-uncomment) ---
 
-volumes:
-  postgres_data:
+  # db_postgres:
+  #   image: postgres:13-alpine
+  #   container_name: mobile_log_postgres_db_c
+  #   environment:
+  #     POSTGRES_USER: ${DB_USER}
+  #     POSTGRES_PASSWORD: ${DB_PASSWORD}
+  #     POSTGRES_DB: ${DB_NAME}
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+  #   ports:
+  #     - "${DB_PORT}:5432"
+  #   restart: unless-stopped
+
+  # db_mysql:
+  #   image: mysql:8.0
+  #   container_name: mobile_log_mysql_db_c
+  #   environment:
+  #     MYSQL_ROOT_PASSWORD: ${DB_PASSWORD} # MySQL biasa menggunakan root password untuk inisialisasi
+  #     MYSQL_DATABASE: ${DB_NAME}
+  #     MYSQL_USER: ${DB_USER}
+  #     MYSQL_PASSWORD: ${DB_PASSWORD}
+  #   volumes:
+  #     - mysql_data:/var/lib/mysql
+  #   ports:
+  #     - "${DB_PORT}:3306"
+  #   restart: unless-stopped
+
+  # redis:
+  #   image: redis:7-alpine
+  #   container_name: mobile_log_redis_c
+  #   ports:
+  #     - "6380:6379"
+  #   restart: unless-stopped
+# volumes:
+#   postgres_data:
+#   mysql_data:
