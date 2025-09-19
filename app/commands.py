@@ -94,7 +94,7 @@ def register_commands(app):
         db.session.commit()
         print(f"Access to package '{package_id}' revoked for user '{username}'.")
 
-    @app.cli.group('db')
+    @app.cli.group('database')
     def db_cli():
         """Database commands."""
         pass

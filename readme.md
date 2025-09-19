@@ -147,7 +147,7 @@ Setelah migrasi pertama kali diterapkan, Anda dapat mengisi database dengan data
   Perintah ini akan membuat pengguna `superadmin` (lengkap dengan password acak yang akan ditampilkan) dan mengatur nilai default untuk `log_retention_days`.
 
   ```bash
-  docker-compose exec ml-app flask db seed
+  docker-compose exec ml-app flask database seed
   ```
 
 ### Manajemen Pengguna & Akses (CLI)
