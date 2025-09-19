@@ -1,7 +1,7 @@
 services:
-  api:
+  ml-app:
     build: .
-    container_name: mobile_log_api
+    container_name: ml-app
     ports:
       - "5001:5000"
     env_file:
@@ -17,9 +17,9 @@ services:
     restart: unless-stopped
     entrypoint: ["entrypoint.sh"]
 
-  worker:
+  ml-worker:
     build: .
-    container_name: mobile_log_worker
+    container_name: ml-worker
     env_file:
       - ./conf/.env
     volumes:

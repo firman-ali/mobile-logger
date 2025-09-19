@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+
+{% block title %}Log View - {{ package_id }}/{{ device_id }}{% endblock %}
+
+{% block content %}
+    <h3>Log for <span class="text-primary">{{ package_id }}</span> / <span class="text-secondary">{{ device_id }}</span></h3>
+    <a href="{{ url_for('web.dashboard') }}">&larr; Back to Dashboard</a>
+    <hr>
+    <pre class="bg-light p-3 rounded"><code>{{ log_content }}</code></pre>
+{% endblock %}

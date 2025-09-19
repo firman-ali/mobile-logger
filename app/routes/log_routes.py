@@ -1,16 +1,19 @@
-from flask import Blueprint, request, jsonify, current_app, send_from_directory
-from ..utils.decorators import require_api_key
+from flask import Blueprint, request, jsonify, current_app, send_from_directory, g
+from ..utils.decorators import token_required
 from ..services import log_service # Impor dari services package
 from .. import limiter # Impor limiter yang sudah diinisialisasi di app/__init__.py
 
 log_bp = Blueprint('logs', __name__)
 
 @log_bp.route('/upload', methods=['POST'])
-@require_api_key
+@token_required
 @limiter.limit(lambda: current_app.config.get("RATELIMIT_UPLOAD_LOG", "30 per minute")) # Gunakan config untuk limit
 def upload_log():
     package_id = request.form.get('package_id')
     device_id = request.form.get('device_id')
+
+    if not g.current_user.can_access(package_id):
+        return jsonify({"error": "Forbidden: You do not have access to this package"}), 403
     
     if 'log_file' not in request.files:
         return jsonify({"error": "No log_file part in the request"}), 400
@@ -23,22 +26,29 @@ def upload_log():
     return jsonify(response_data), status_code
 
 @log_bp.route('/metadata', methods=['GET'])
-@require_api_key
+@token_required
 def get_metadata_all():
     """Mengambil semua metadata log."""
+    if not g.current_user.is_admin:
+        return jsonify({"error": "Forbidden: Administrator access required"}), 403
     response_data, status_code = log_service.get_all_logs_metadata()
     return jsonify(response_data), status_code
     
 @log_bp.route('/metadata/<string:package_id>', methods=['GET'])
-@require_api_key
+@token_required
 def get_metadata_by_package(package_id):
     """Mengambil metadata log untuk package_id tertentu."""
+    if not g.current_user.can_access(package_id):
+        return jsonify({"error": "Forbidden: You do not have access to this package"}), 403
     response_data, status_code = log_service.get_logs_metadata_for_package(package_id)
     return jsonify(response_data), status_code
 
 @log_bp.route('/view/<string:package_id>/<string:device_id>', methods=['GET'])
-@require_api_key
+@token_required
 def view_specific_log(package_id, device_id):
+    if not g.current_user.can_access(package_id):
+        return jsonify({"error": "Forbidden: You do not have access to this package"}), 403
+        
     data, status_code = log_service.get_log_file_content(package_id, device_id)
     
     # Cek apakah data adalah tuple (kasus sukses)

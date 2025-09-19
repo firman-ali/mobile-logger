@@ -1,11 +1,11 @@
 from flask import Blueprint, request, jsonify, current_app
-from ..utils.decorators import require_api_key
+from ..utils.decorators import token_required
 from ..services import setting_service # Impor dari services package
 
 setting_bp = Blueprint('settings', __name__)
 
 @setting_bp.route('/log_retention', methods=['GET', 'POST'])
-@require_api_key
+@token_required
 def manage_log_retention():
     if request.method == 'POST':
         data = request.get_json()

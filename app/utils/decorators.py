@@ -1,16 +1,20 @@
 from functools import wraps
-from flask import request, jsonify, current_app
+from flask import request, jsonify, current_app, g
+from app.models import User
 
-def require_api_key(f):
+def token_required(f):
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        api_key = request.headers.get('X-API-KEY')
-        expected_key = current_app.config.get('EXPECTED_API_KEY')
-        
-        if not api_key or api_key != expected_key:
-            current_app.logger.warning(
-                f"Unauthorized API access attempt. Remote IP: {request.remote_addr}, Provided key: '{api_key}'"
-            )
-            return jsonify({"error": "Unauthorized: Invalid or missing API Key"}), 401
+        auth_header = request.headers.get('Authorization')
+        if not auth_header or not auth_header.startswith('Bearer '):
+            return jsonify({"error": "Unauthorized: Missing or invalid Authorization header"}), 401
+
+        token = auth_header.split(' ')[1]
+        user = User.get_by_access_token(token)
+
+        if user is None:
+            return jsonify({"error": "Unauthorized: Invalid or expired token"}), 401
+
+        g.current_user = user
         return f(*args, **kwargs)
     return decorated_function

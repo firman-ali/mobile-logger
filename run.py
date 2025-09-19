@@ -1,5 +1,6 @@
 import os
-from app import create_app # Impor factory create_app dari package app
+from app import create_app, db # Impor factory create_app dan db dari package app
+from app.models import DeviceLogFile # Impor model Anda
 import logging
 
 # Muat environment variables dari .env jika ada (baik untuk development)
@@ -11,6 +12,10 @@ import logging
 is_debug = os.environ.get("FLASK_DEBUG", "True").lower() == "true"
 
 app = create_app() # config_name akan diambil dari FLASK_CONFIG env var atau default
+
+@app.shell_context_processor
+def make_shell_context():
+    return dict(db=db, DeviceLogFile=DeviceLogFile)
 
 if __name__ == '__main__':
     # Konfigurasi logging dasar untuk root logger jika tidak dalam mode debug Flask

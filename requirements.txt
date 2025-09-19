@@ -9,3 +9,5 @@ celery
 redis
 gunicorn
 mysql-connector-python
+Flask-Migrate
+Flask-Login

@@ -1,0 +1,103 @@
+{% extends 'base.html' %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+    <h2>Welcome, {{ current_user.username }}!</h2>
+
+    <div class="mt-4">
+        <h4>Your API Access Token</h4>
+        <p><small>Use this token in the `Authorization: Bearer <token>` header for API calls.</small></p>
+        {% if current_user.access_token %}
+        <div class="input-group mb-3">
+            <input type="password" class="form-control" value="{{ current_user.access_token }}" id="apiToken" readonly>
+            <button class="btn btn-outline-secondary" type="button" id="toggleTokenVisibility">Show</button>
+            <button class="btn btn-outline-primary" type="button" id="copyToken">Copy</button>
+        </div>
+        {% else %}
+        <div class="alert alert-warning">
+            Access token not yet generated. You can generate one by running the command: <br>
+            <code>flask user:generate-token {{ current_user.username }}</code>
+        </div>
+        {% endif %}
+    </div>
+
+    <hr class="my-4">
+
+    <p>Here are the application packages you have access to:</p>
+
+    <div class="accordion" id="packagesAccordion">
+        {% for pkg_access in packages %}
+            <div class="accordion-item">
+                <h2 class="accordion-header">
+                    <button class="accordion-button collapsed" type="button" data-bs-toggle="collapse" data-bs-target="#collapse-{{ loop.index }}" aria-expanded="false" aria-controls="collapse-{{ loop.index }}">
+                        {{ pkg_access.package_id }}
+                    </button>
+                </h2>
+                <div id="collapse-{{ loop.index }}" class="accordion-collapse collapse" data-bs-parent="#packagesAccordion">
+                    <div class="accordion-body">
+                        <p>Log files for this package:</p>
+                        <ul class="list-group">
+                            {% for log_file in device_logs[pkg_access.package_id] %}
+                                <li class="list-group-item d-flex justify-content-between align-items-center">
+                                    <a href="{{ url_for('web.view_log', package_id=pkg_access.package_id, device_id=log_file.device_id) }}">{{ log_file.device_id }}</a>
+                                    <small>Last updated: {{ log_file.updated_at.strftime('%Y-%m-%d %H:%M') }}</small>
+                                </li>
+                            {% else %}
+                                <li class="list-group-item">No log files found for this package.</li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        {% else %}
+            <div class="alert alert-info">
+                {% if is_admin %}
+                    No packages with logs have been found in the system yet.
+                {% else %}
+                    You do not have access to any packages.
+                {% endif %}
+            </div>
+        {% endfor %}
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const tokenInput = document.getElementById('apiToken');
+    const toggleBtn = document.getElementById('toggleTokenVisibility');
+    const copyBtn = document.getElementById('copyToken');
+
+    if (toggleBtn) {
+        toggleBtn.addEventListener('click', function() {
+            if (tokenInput.type === 'password') {
+                tokenInput.type = 'text';
+                toggleBtn.textContent = 'Hide';
+            } else {
+                tokenInput.type = 'password';
+                toggleBtn.textContent = 'Show';
+            }
+        });
+    }
+
+    if (copyBtn) {
+        copyBtn.addEventListener('click', function() {
+            // Temporarily change type to text to select it
+            const originalType = tokenInput.type;
+            tokenInput.type = 'text';
+            tokenInput.select();
+            navigator.clipboard.writeText(tokenInput.value).then(() => {
+                // Visual feedback
+                const originalText = copyBtn.textContent;
+                copyBtn.textContent = 'Copied!';
+                setTimeout(() => {
+                    copyBtn.textContent = originalText;
+                }, 2000);
+            }).catch(err => {
+                console.error('Failed to copy text: ', err);
+            });
+            tokenInput.type = originalType; // Revert back
+        });
+    }
+});
+</script>
+{% endblock %}

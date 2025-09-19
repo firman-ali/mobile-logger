@@ -5,6 +5,8 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from apscheduler.schedulers.background import BackgroundScheduler
 from celery import Celery
+from flask_migrate import Migrate
+from flask_login import LoginManager
 
 from .config import config # Impor dictionary konfigurasi
 
@@ -32,35 +34,47 @@ limiter = Limiter(
 )
 scheduler = BackgroundScheduler(daemon=True)
 celery = Celery(__name__)
+migrate = Migrate()
+login_manager = LoginManager()
+login_manager.login_view = 'web.login' # Rute login akan kita buat di blueprint 'web'
+
 
 def create_app(config_name=None):
     if config_name is None:
         config_name = os.environ.get('FLASK_CONFIG', 'default')
 
-    app = Flask(__name__, instance_relative_config=False) 
+    app = Flask(__name__, instance_relative_config=False, template_folder='templates') 
     app.config.from_object(config[config_name])
-    # Panggil init_app dari kelas Config SETELAH from_object
-    # agar app.logger sudah ada dan bisa dikonfigurasi oleh init_app
-    config[config_name].init_app(app) 
+    config[config_name].init_app(app)
 
     db.init_app(app)
-    # Set default limits untuk limiter dari config SETELAH app.config dimuat
     limiter.init_app(app)
-    # Flask-Limiter akan membaca konfigurasinya (seperti RATELIMIT_STORAGE_URL) dari app.config
-    # jadi tidak perlu diatur manual di sini jika sudah ada di Config.
+    migrate.init_app(app, db)
+    login_manager.init_app(app)
     
     # Registrasi Blueprint
+    API_VERSION_PREFIX = '/api/v2'
+
     from .routes.log_routes import log_bp
     from .routes.setting_routes import setting_bp
-    
-    app.register_blueprint(log_bp, url_prefix='/api/v1/logs') 
-    app.register_blueprint(setting_bp, url_prefix='/api/v1/settings')
+    from .routes.web_routes import web_bp
+    from .routes.api_routes import api_bp
+
+    # Daftarkan blueprint API dengan prefix terpusat
+    app.register_blueprint(api_bp, url_prefix=API_VERSION_PREFIX)
+    app.register_blueprint(log_bp, url_prefix=f'{API_VERSION_PREFIX}/logs')
+    app.register_blueprint(setting_bp, url_prefix=f'{API_VERSION_PREFIX}/settings')
+
+    # Daftarkan blueprint web tanpa prefix API
+    app.register_blueprint(web_bp)
+
+    # Daftarkan perintah CLI
+    from .commands import register_commands
+    register_commands(app)
 
     with app.app_context():
-        db.create_all() 
-        
         from .services.setting_service import initialize_app_settings_on_startup
-        initialize_app_settings_on_startup(app) 
+        # initialize_app_settings_on_startup(app) # Dinonaktifkan sementara untuk proses migrasi 
 
         if not app.debug or os.environ.get('WERKZEUG_RUN_MAIN') == 'true':
             if not scheduler.running:

@@ -1,3 +1,4 @@
 instance/
 uploads/*.log
 *.env
+__pycache__/
